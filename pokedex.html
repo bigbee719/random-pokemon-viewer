@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ランダムポケモン図鑑</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      min-height: 100vh;
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      color: #fff;
+      padding: 20px;
+    }
+
+    h1 {
+      font-size: 2rem;
+      margin-bottom: 8px;
+      letter-spacing: 2px;
+      text-shadow: 0 0 20px rgba(255, 203, 5, 0.6);
+      color: #ffcb05;
+    }
+
+    .subtitle {
+      font-size: 0.9rem;
+      color: #aaa;
+      margin-bottom: 32px;
+    }
+
+    .card {
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 24px;
+      padding: 40px;
+      width: 100%;
+      max-width: 400px;
+      backdrop-filter: blur(12px);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+      cursor: pointer;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+      user-select: none;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 16px 48px rgba(0, 0, 0, 0.5);
+    }
+
+    .card:active {
+      transform: translateY(0px);
+    }
+
+    .card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: var(--type-color, rgba(255,255,255,0.03));
+      opacity: 0.15;
+      transition: background 0.4s ease;
+      pointer-events: none;
+    }
+
+    /* ポケモン画像エリア */
+    .sprite-wrapper {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 180px;
+      margin-bottom: 16px;
+    }
+
+    #pokemon-sprite {
+      height: 160px;
+      width: 160px;
+      object-fit: contain;
+      image-rendering: pixelated;
+      filter: drop-shadow(0 4px 16px rgba(255,203,5,0.3));
+      transition: opacity 0.3s ease;
+    }
+
+    .placeholder-icon {
+      font-size: 80px;
+      opacity: 0.3;
+    }
+
+    /* ポケモン情報 */
+    .pokemon-id {
+      text-align: center;
+      font-size: 0.8rem;
+      color: #888;
+      letter-spacing: 1px;
+      margin-bottom: 4px;
+    }
+
+    .pokemon-name {
+      text-align: center;
+      font-size: 2rem;
+      font-weight: 700;
+      text-transform: capitalize;
+      margin-bottom: 16px;
+      letter-spacing: 1px;
+    }
+
+    /* タイプバッジ */
+    .types {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+    }
+
+    .type-badge {
+      padding: 4px 16px;
+      border-radius: 20px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      text-transform: capitalize;
+      letter-spacing: 0.5px;
+    }
+
+    /* ステータスバー */
+    .stats {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 24px;
+    }
+
+    .stat-row {
+      display: grid;
+      grid-template-columns: 90px 36px 1fr;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .stat-name {
+      font-size: 0.72rem;
+      color: #aaa;
+      text-align: right;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .stat-value {
+      font-size: 0.85rem;
+      font-weight: 700;
+      text-align: right;
+    }
+
+    .stat-bar-bg {
+      background: rgba(255,255,255,0.1);
+      border-radius: 4px;
+      height: 8px;
+      overflow: hidden;
+    }
+
+    .stat-bar {
+      height: 100%;
+      border-radius: 4px;
+      transition: width 0.6s ease;
+    }
+
+    /* 身長・体重 */
+    .info-row {
+      display: flex;
+      justify-content: space-around;
+      border-top: 1px solid rgba(255,255,255,0.1);
+      padding-top: 16px;
+    }
+
+    .info-item {
+      text-align: center;
+    }
+
+    .info-label {
+      font-size: 0.7rem;
+      color: #888;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 4px;
+    }
+
+    .info-value {
+      font-size: 1rem;
+      font-weight: 600;
+    }
+
+    /* クリックヒント */
+    .click-hint {
+      margin-top: 20px;
+      font-size: 0.82rem;
+      color: #666;
+      animation: pulse 2s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 0.5; }
+      50% { opacity: 1; }
+    }
+
+    /* ローディング */
+    .loading-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(15, 20, 40, 0.7);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 24px;
+      font-size: 2.5rem;
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* タイプ別の色 */
+    .type-normal    { background: #A8A878; }
+    .type-fire      { background: #F08030; }
+    .type-water     { background: #6890F0; }
+    .type-electric  { background: #F8D030; color: #333; }
+    .type-grass     { background: #78C850; }
+    .type-ice       { background: #98D8D8; color: #333; }
+    .type-fighting  { background: #C03028; }
+    .type-poison    { background: #A040A0; }
+    .type-ground    { background: #E0C068; color: #333; }
+    .type-flying    { background: #A890F0; }
+    .type-psychic   { background: #F85888; }
+    .type-bug       { background: #A8B820; }
+    .type-rock      { background: #B8A038; }
+    .type-ghost     { background: #705898; }
+    .type-dragon    { background: #7038F8; }
+    .type-dark      { background: #705848; }
+    .type-steel     { background: #B8B8D0; color: #333; }
+    .type-fairy     { background: #EE99AC; color: #333; }
+  </style>
+</head>
+<body>
+
+  <h1>ポケモン図鑑</h1>
+  <p class="subtitle">カードをクリックしてランダムなポケモンを召喚！</p>
+
+  <div class="card" id="card" onclick="fetchRandomPokemon()">
+
+    <!-- スプライト -->
+    <div class="sprite-wrapper">
+      <span class="placeholder-icon" id="placeholder">🎲</span>
+      <img id="pokemon-sprite" style="display:none;" alt="ポケモンの画像" />
+    </div>
+
+    <!-- 名前・No. -->
+    <div class="pokemon-id" id="pokemon-id"></div>
+    <div class="pokemon-name" id="pokemon-name">クリックしてスタート</div>
+
+    <!-- タイプ -->
+    <div class="types" id="pokemon-types"></div>
+
+    <!-- ステータス -->
+    <div class="stats" id="pokemon-stats"></div>
+
+    <!-- 身長・体重 -->
+    <div class="info-row" id="pokemon-info" style="display:none;">
+      <div class="info-item">
+        <div class="info-label">身長</div>
+        <div class="info-value" id="pokemon-height"></div>
+      </div>
+      <div class="info-item">
+        <div class="info-label">体重</div>
+        <div class="info-value" id="pokemon-weight"></div>
+      </div>
+      <div class="info-item">
+        <div class="info-label">経験値</div>
+        <div class="info-value" id="pokemon-exp"></div>
+      </div>
+    </div>
+
+  </div>
+
+  <p class="click-hint">カードをクリックすると次のポケモンへ</p>
+
+  <script>
+    // タイプ別のステータスバーの色
+    const TYPE_COLORS = {
+      normal: '#A8A878', fire: '#F08030', water: '#6890F0', electric: '#F8D030',
+      grass: '#78C850', ice: '#98D8D8', fighting: '#C03028', poison: '#A040A0',
+      ground: '#E0C068', flying: '#A890F0', psychic: '#F85888', bug: '#A8B820',
+      rock: '#B8A038', ghost: '#705898', dragon: '#7038F8', dark: '#705848',
+      steel: '#B8B8D0', fairy: '#EE99AC',
+    };
+
+    // ステータス名を日本語に変換
+    const STAT_NAMES = {
+      hp: 'HP', attack: '攻撃', defense: '防御',
+      'special-attack': '特攻', 'special-defense': '特防', speed: '素早さ',
+    };
+
+    // 全ポケモン数（世代1〜8：898体）
+    const MAX_POKEMON_ID = 898;
+
+    async function fetchRandomPokemon() {
+      const card = document.getElementById('card');
+
+      // ローディング表示（クリック連打を防ぐ）
+      if (card.querySelector('.loading-overlay')) return;
+      const loader = document.createElement('div');
+      loader.className = 'loading-overlay';
+      loader.textContent = '⚡';
+      card.appendChild(loader);
+
+      try {
+        // ランダムな ID を生成（1〜898 の整数）
+        const randomId = Math.floor(Math.random() * MAX_POKEMON_ID) + 1;
+
+        // PokéAPI からデータを取得
+        const res = await fetch(`https://pokeapi.co/api/v2/pokemon/${randomId}`);
+        if (!res.ok) throw new Error('取得失敗');
+        const data = await res.json();
+
+        renderPokemon(data);
+      } catch (err) {
+        console.error(err);
+        document.getElementById('pokemon-name').textContent = '通信エラー…もう一度！';
+      } finally {
+        loader.remove();
+      }
+    }
+
+    function renderPokemon(data) {
+      // ---- 画像 ----
+      const sprite = data.sprites.other?.['official-artwork']?.front_default
+                  || data.sprites.front_default;
+      const imgEl = document.getElementById('pokemon-sprite');
+      const placeholder = document.getElementById('placeholder');
+
+      if (sprite) {
+        imgEl.src = sprite;
+        imgEl.style.display = 'block';
+        placeholder.style.display = 'none';
+      } else {
+        imgEl.style.display = 'none';
+        placeholder.style.display = 'block';
+      }
+
+      // ---- 名前・No. ----
+      document.getElementById('pokemon-id').textContent = `No. ${String(data.id).padStart(3, '0')}`;
+      document.getElementById('pokemon-name').textContent = data.name;
+
+      // ---- タイプ ----
+      const typesEl = document.getElementById('pokemon-types');
+      typesEl.innerHTML = '';
+      data.types.forEach(t => {
+        const badge = document.createElement('span');
+        badge.className = `type-badge type-${t.type.name}`;
+        badge.textContent = t.type.name;
+        typesEl.appendChild(badge);
+      });
+
+      // カード背景をメインタイプの色にうっすら変える
+      const mainType = data.types[0].type.name;
+      document.getElementById('card').style.setProperty(
+        '--type-color', TYPE_COLORS[mainType] || 'rgba(255,255,255,0.05)'
+      );
+
+      // ---- ステータスバー ----
+      const statsEl = document.getElementById('pokemon-stats');
+      statsEl.innerHTML = '';
+      data.stats.forEach(s => {
+        const name = s.stat.name;
+        const val = s.base_stat;
+        const pct = Math.min((val / 255) * 100, 100); // 最大値255で正規化
+
+        const row = document.createElement('div');
+        row.className = 'stat-row';
+        row.innerHTML = `
+          <span class="stat-name">${STAT_NAMES[name] || name}</span>
+          <span class="stat-value">${val}</span>
+          <div class="stat-bar-bg">
+            <div class="stat-bar" style="width:${pct}%; background:${TYPE_COLORS[mainType] || '#aaa'};"></div>
+          </div>`;
+        statsEl.appendChild(row);
+      });
+
+      // ---- 身長・体重・経験値 ----
+      document.getElementById('pokemon-height').textContent =
+        `${(data.height / 10).toFixed(1)} m`;
+      document.getElementById('pokemon-weight').textContent =
+        `${(data.weight / 10).toFixed(1)} kg`;
+      document.getElementById('pokemon-exp').textContent =
+        `${data.base_experience ?? '??'} pts`;
+      document.getElementById('pokemon-info').style.display = 'flex';
+    }
+  </script>
+</body>
+</html>
